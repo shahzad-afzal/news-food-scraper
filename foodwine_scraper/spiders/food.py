@@ -13,29 +13,28 @@ class FoodSpider(scrapy.Spider):
 
         # Collect article links (headline + grid cards)
         links = response.css(
-            "article>div>h2>a.tgam-card-headline__link::attr(href), div>div>a.c-card__grid::attr(href)"
+            "article>div>h2>a.tgam-card-headline__link::attr(href),""div>div>a.c-card__grid::attr(href)"
         ).getall()
 
         if not links:
             self.logger.info("No article links found on this page.")
             return
-
+        
         for link in links:
+        
             full_url = urljoin(response.url, link)
-            self.logger.info(f"Sending request for article: {full_url}")
+            self.logger.info(f"Sending request for article: {link}")
             yield scrapy.Request(full_url, callback=self.parse_detail)
-
-        # ✅ Pagination logic re-enabled
-        next_page = response.css("a[aria-label='Next Page']::attr(href)").get()
-        if not next_page:
-            next_page = response.css("a[rel='next']::attr(href)").get()
-
+       # pagination
+        next_page = response.css("div .eWvkZG+a::attr(href)").get()
         if next_page:
             next_page_url = urljoin(response.url, next_page)
             self.logger.info(f"Moving to next page: {next_page_url}")
             yield response.follow(next_page, callback=self.parse)
         else:
-            self.logger.info("No more pages. Scraping complete.")
+                self.logger.info("No more pages. Scraping complete.")
+
+        
 
     def parse_detail(self, response):
         self.logger.info(f"Extracting article: {response.url}")
@@ -43,24 +42,14 @@ class FoodSpider(scrapy.Spider):
         item = FoodwineScraperItem()
 
         # Title extraction (primary + fallback)
-        title = response.css("div h1.c-primary-title::text").get()
-        if not title:
-            title = response.css("div>div>span+h1.HeaderContent__StyledHeadline-sc-ykvukz-1::text").get()
-        item["title"] = title
+        item["title"] = response.css("div h1.c-primary-title::text,""div>div>span+h1.HeaderContent__StyledHeadline-sc-ykvukz-1::text"
+                ).get()
 
         # Author extraction (multiple fallbacks)
-        author = response.css("section>div .c-article-meta__author-info > a::text").get()
-        if not author:
-            author = response.css("section>div a.BylineWithBeats__StyledBylineLink-sc-ydj24s-1::text").get()
-        if not author:
-            author = response.css("div>span.BylineWithBeats__StyledByline-sc-ydj24s-0::text").get()
-        if not author:
-            author = response.css("div>div.c-article-meta__bylines>a::text").get()
-        if not author:
-            author = response.css("div>div.c-article-meta__author-info>a.BylineWithBeats__StyledBylineLink-sc-ydj24s-1::text").get()
+        author = response.css("section>div .c-article-meta__author-info > a::text,""section>div a.BylineWithBeats__StyledBylineLink-sc-ydj24s-1::text,""div>span.BylineWithBeats__StyledByline-sc-ydj24s-0::text,""div>div.c-article-meta__bylines>a::text,""div>div.c-article-meta__author-info>a.BylineWithBeats__StyledBylineLink-sc-ydj24s-1::text" ).get()
 
         if author:
-            author = author.replace("By ", "").strip()
+            author = author
         else:
             self.logger.warning(f"No author found for: {response.url}")
 
@@ -71,7 +60,8 @@ class FoodSpider(scrapy.Spider):
         if date_text:
             try:
                 parsed_date = datetime.fromisoformat(date_text.replace("Z", "+00:00"))
-                item["date"] = parsed_date.date().isoformat()
+                item["date"] = parsed_date .date().isoformat()
+                 
             except ValueError:
                 item["date"] = date_text
         else:
